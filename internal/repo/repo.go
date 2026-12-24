@@ -116,10 +116,23 @@ func (rs Recipients) Names() []string {
 	return names
 }
 
+// LoadRecipients reads .kis/recipients.toml. The file is hand-editable, so
+// every partner is checked to have at least one valid public key: callers
+// can rely on that.
 func (r *Repo) LoadRecipients() (Recipients, error) {
 	rs := Recipients{}
 	if _, err := toml.DecodeFile(r.path(recipientsFile), &rs); err != nil && !os.IsNotExist(err) {
 		return nil, err
+	}
+	for _, n := range rs.Names() {
+		if len(rs[n]) == 0 {
+			return nil, fmt.Errorf("%s: %s has no public key", recipientsFile, n)
+		}
+		for _, p := range rs[n] {
+			if _, err := keys.ParseRecipient(p); err != nil {
+				return nil, fmt.Errorf("%s: %s: %w", recipientsFile, n, err)
+			}
+		}
 	}
 	return rs, nil
 }
