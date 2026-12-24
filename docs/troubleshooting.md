@@ -280,6 +280,18 @@ credentials too.
 
 ## Access
 
+### `.kis/recipients.toml: NAME has no public key` (or `NAME: not a public key`)
+
+**Cause:** `.kis/recipients.toml` was edited by hand or lost lines in a merge,
+and NAME's entry is now empty (`NAME = []`) or holds something that isn't a
+public key. Every kis command that reads the partner list refuses until it is
+fixed.
+
+**What to do:** restore NAME's keys from git history. If the last commit has
+them right, `git checkout -- .kis/recipients.toml` brings that version back;
+otherwise `git log -p -- .kis/recipients.toml` shows NAME's earlier keys to
+put back by hand. Commit the fixed file.
+
 ### `github:USER: no answer from GitHub after 15s`
 
 **Cause:** `kis add NAME github:USER` downloads the keys from

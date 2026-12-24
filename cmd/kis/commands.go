@@ -1131,6 +1131,9 @@ func cmdUnlock(args []string) error {
 		return err
 	}
 	failed := func(err error) error { return fmt.Errorf("%w\n  %s", err, wiredNote) }
+	if _, err := r.LoadRecipients(); err != nil {
+		return failed(err)
+	}
 
 	res, err := keys.Resolve(identityPath)
 	if err != nil {

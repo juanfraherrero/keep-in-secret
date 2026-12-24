@@ -1,0 +1,47 @@
+# A hand-edited .kis/recipients.toml with a partner without keys, or with
+# something that isn't a public key, is a clear error naming the partner,
+# not a crash (issue #42).
+
+exec kis keygen
+cd app
+exec git init -q
+exec kis init -y --name owner
+exec git add .
+exec git commit -qm init
+
+# A partner with no key.
+cp .kis/recipients.toml $WORK/recipients.good
+exec sh -c 'echo "ana = []" >> .kis/recipients.toml'
+snapshot before
+! exec kis status
+stderr '^kis: .kis/recipients.toml: ana has no public key$'
+! stderr panic
+! exec kis status --json
+stderr 'ana has no public key'
+! stderr panic
+! exec kis add bob age1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqs3290gq
+stderr 'ana has no public key'
+! stderr panic
+! exec kis unlock
+stderr 'ana has no public key'
+! stderr panic
+changed before
+
+# Something that isn't a public key.
+cp $WORK/recipients.good .kis/recipients.toml
+exec sh -c 'echo "ana = [\"not a key\"]" >> .kis/recipients.toml'
+! exec kis status
+stderr '^kis: .kis/recipients.toml: ana: not a public key: "not a key"$'
+! stderr panic
+! exec kis add bob age1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqs3290gq
+stderr 'ana: not a public key'
+! exec kis unlock
+stderr 'ana: not a public key'
+
+# Restored from git, everything works again.
+exec git checkout -- .kis/recipients.toml
+exec kis status
+exec kis unlock
+exec kis add bob age1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqs3290gq
+-- app/.env --
+API_KEY=secret
