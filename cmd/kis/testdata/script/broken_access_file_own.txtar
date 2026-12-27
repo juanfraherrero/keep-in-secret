@@ -1,0 +1,44 @@
+# Issue #39. Your own access file is damaged (.kis/keys/bob.age). kis unlock
+# can't open anything, and it must name the damaged file instead of saying
+# "none of your keys has access" (which would make bob ask to be added
+# again). Nothing is written to the key cache.
+
+# Setup: owner, ana and bob share the repository.
+cd app
+exec git init -q
+exec kis init -y --name owner
+exec git add .
+exec git commit -qm init
+exec git remote add origin $REMOTE
+exec git push -q -u origin main
+as ana
+exec kis keygen
+pubkey ANA
+as bob
+exec kis keygen
+pubkey BOB
+as owner
+exec kis add ana $ANA
+exec kis add bob $BOB
+exec git commit -qm partners
+exec git push -q
+
+# Bob's access file gets damaged and pushed.
+cp $WORK/garbage .kis/keys/bob.age
+exec git commit -qam 'damaged bob.age'
+exec git push -q
+
+as bob
+cd $WORK
+exec git clone -q $REMOTE bob
+cd bob
+! exec kis unlock
+stderr '\.kis/keys/bob\.age'
+! stderr 'none of your keys has access'
+! exists .git/kis/key
+encrypted .env
+
+-- app/.env --
+DB=v1
+-- garbage --
+not an age file

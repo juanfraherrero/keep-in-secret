@@ -1,0 +1,44 @@
+# Issue #39. Another partner's access file is damaged (.kis/keys/ana.age).
+# kis unlock tries the files in name order, and ana sorts before bob. Bob
+# must still unlock, with a warning naming the damaged file so someone
+# restores it.
+
+# Setup: owner, ana and bob share the repository.
+cd app
+exec git init -q
+exec kis init -y --name owner
+exec git add .
+exec git commit -qm init
+exec git remote add origin $REMOTE
+exec git push -q -u origin main
+as ana
+exec kis keygen
+pubkey ANA
+as bob
+exec kis keygen
+pubkey BOB
+as owner
+exec kis add ana $ANA
+exec kis add bob $BOB
+exec git commit -qm partners
+exec git push -q
+
+# Ana's access file gets damaged and pushed.
+cp $WORK/garbage .kis/keys/ana.age
+exec git commit -qam 'damaged ana.age'
+exec git push -q
+
+# Bob's own file is fine: he unlocks, and kis names the damaged file.
+as bob
+cd $WORK
+exec git clone -q $REMOTE bob
+cd bob
+exec kis unlock
+stderr '\.kis/keys/ana\.age'
+! encrypted .env
+grep 'DB=v1' .env
+
+-- app/.env --
+DB=v1
+-- garbage --
+not an age file
