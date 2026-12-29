@@ -1,0 +1,37 @@
+# #41: `kis rotate prod` is a natural guess for `kis rotate --group prod`.
+# It must be refused, not silently rotate every group.
+
+exec kis keygen
+cd app
+exec git init -q
+exec kis init -y --name owner
+cp $WORK/gitencrypt .gitencrypt
+cp $WORK/prod .env.production
+exec kis sync
+exec git add .
+exec git commit -qm init
+
+snapshot before
+! exec kis rotate prod
+stderr 'unexpected argument "prod"'
+stderr 'did you mean --group prod'
+changed before
+
+# An unknown word is refused too, without a suggestion.
+! exec kis rotate bogus
+stderr 'unexpected argument "bogus"'
+! stderr 'did you mean'
+changed before
+
+# The flag form still rotates only that group.
+exec kis rotate --group prod
+changed before ~.kis/keys/prod/owner.age ~.kis/keys/prod.id
+
+-- app/.env --
+A=1
+-- prod --
+P=1
+-- gitencrypt --
+.env
+.env.*
+.env.production @prod

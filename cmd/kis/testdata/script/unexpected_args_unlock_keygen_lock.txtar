@@ -1,0 +1,28 @@
+# #41: unlock, keygen and lock take no positional arguments, so a stray one
+# must be refused instead of silently ignored.
+
+exec kis keygen
+cd app
+exec git init -q
+exec kis init -y --name owner
+cp $WORK/env .env
+exec git add .
+exec git commit -qm init
+
+! exec kis unlock bogus
+stderr 'unexpected argument "bogus"'
+
+! exec kis keygen bogus
+stderr 'unexpected argument "bogus"'
+
+! exec kis lock bogus
+stderr 'unexpected argument "bogus"'
+
+# Without stray arguments the commands still work.
+exec kis lock
+exec kis unlock
+
+-- app/.env --
+A=1
+-- env --
+A=1

@@ -513,7 +513,9 @@ func cmdKeygen(args []string) error {
 	fs := newFlags("keygen")
 	force := fs.Bool("force", false, "replace an existing key (the old one is kept as identity.bak)")
 	fs.BoolVar(&assumeYes, "y", false, "with --force, delete an older identity.bak without asking")
-	parseFlags(fs, args)
+	if pos := parseFlags(fs, args); len(pos) > 0 {
+		return fmt.Errorf("unexpected argument %q", pos[0])
+	}
 
 	path := keys.DefaultAgeIdentityPath()
 	replaced := false
@@ -986,10 +988,16 @@ func cmdRotate(args []string) error {
 	fs := newFlags("rotate")
 	force := fs.Bool("force", false, "rotate even with uncommitted changes to encrypted files")
 	groupFlag := fs.String("group", "", "the group to rotate (default: every group you are in)")
-	parseFlags(fs, args)
+	pos := parseFlags(fs, args)
 	r, err := openInitialized()
 	if err != nil {
 		return err
+	}
+	if len(pos) > 0 {
+		if r.HasGroup(pos[0]) {
+			return fmt.Errorf("unexpected argument %q (did you mean --group %s?)", pos[0], pos[0])
+		}
+		return fmt.Errorf("unexpected argument %q", pos[0])
 	}
 	rs, err := r.LoadRecipients()
 	if err != nil {
@@ -1126,7 +1134,9 @@ const wiredNote = "git is set up so secret files can't be committed in plaintext
 func cmdUnlock(args []string) error {
 	fs := newFlags("unlock")
 	identityFlag(fs)
-	parseFlags(fs, args)
+	if pos := parseFlags(fs, args); len(pos) > 0 {
+		return fmt.Errorf("unexpected argument %q", pos[0])
+	}
 	if err := gitx.CheckVersion(); err != nil {
 		return err
 	}
@@ -1272,7 +1282,9 @@ func cmdUnlock(args []string) error {
 func cmdLock(args []string) error {
 	fs := newFlags("lock")
 	force := fs.Bool("force", false, "lock even with uncommitted changes to encrypted files (they are lost)")
-	parseFlags(fs, args)
+	if pos := parseFlags(fs, args); len(pos) > 0 {
+		return fmt.Errorf("unexpected argument %q", pos[0])
+	}
 	r, err := openInitialized()
 	if err != nil {
 		return err
