@@ -17,7 +17,7 @@ Started 2026-11-25. Last updated 2026-12-27.
 3. ~~`kis add`~~: wrong arguments (#32), "replaced the keys of NAME" (#33),
    `--group` takes one group (#34), `--force` skips groups you can't open and
    `github:USER` times out (#35).
-4. `kis unlock`: reviewed, fixes in progress (below).
+4. ~~`kis unlock`~~: reviewed and fixed (below).
 5. ~~`kis pubkey`~~: reviewed and fixed (below).
 6. `kis remove`
 7. `kis rotate`
@@ -34,9 +34,9 @@ Started 2026-11-25. Last updated 2026-12-27.
    keeps encrypting with the retired key, which the removed partner can
    read~~. Fixed with a key ID per group (#8, PR #50, released in v0.4.0).
    Scenarios `stale_key_*.txtar` and `key_id_legacy.txtar`.
-2. One damaged `.kis/keys/*.age` file blocks unlock for everyone whose name
-   sorts after it, and the error doesn't name it (#39). Scenarios
-   `broken_access_file_*.txtar` in draft PR #51; the fix is next.
+2. ~~One damaged `.kis/keys/*.age` file blocks unlock for everyone whose name
+   sorts after it, and the error doesn't name it~~ (#39). Fixed: damaged files
+   are skipped and named with their repair (`kis add NAME --force`).
 3. ~~Unlock brings back a secret deleted from disk without staging the
    deletion (#43)~~. Decision: not a bug to guard. Nothing is lost or leaked,
    and the behaviour is pinned by `deleted_tracked_secret.txtar`. Documented

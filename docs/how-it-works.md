@@ -302,7 +302,11 @@ group the first time `.gitencrypt` names it, with you as its member.
 ### Unlock
 
 `kis unlock` loads the identities the key rule selects, tries each `.kis/keys/*.age`
-(and each group's folder), and on success:
+(and each group's folder). An access file that isn't a valid age file
+(truncated, edited, left with merge conflict markers) is skipped and named,
+with the `kis add NAME --force` that writes it again, so one damaged file
+doesn't stop the other partners; an error from a file your key does open (a
+wrong SSH passphrase) still stops everything. On success, it:
 
 1. caches the raw master keys at `.git/kis/key` and `.git/kis/groups/GROUP`
    (mode `0600`, never committed, shared across worktrees through the common

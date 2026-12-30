@@ -214,16 +214,21 @@ func (r *Repo) GroupsOf(name string) []string {
 
 // UnwrapKeys opens every group key the given identities have access to. It
 // returns the keys by group and the partner name they belong to.
-func (r *Repo) UnwrapKeys(ids []age.Identity) (map[string][]byte, string, error) {
-	got := map[string][]byte{}
-	name := ""
+//
+// An access file that isn't a valid age file (truncated, hand-edited, left
+// with merge conflict markers) is skipped and returned in damaged, so one
+// partner's broken file doesn't stop everyone else (#39). An error from a
+// file your key does match (a wrong SSH passphrase) still stops everything.
+func (r *Repo) UnwrapKeys(ids []age.Identity) (got map[string][]byte, name string, damaged []DamagedFile, err error) {
+	got = map[string][]byte{}
 	for _, g := range r.Groups() {
 		candidates := r.Members(g)
 		if name != "" {
 			candidates = []string{name}
 		}
 		for _, n := range candidates {
-			data, err := os.ReadFile(r.path(keyFile(g, n)))
+			file := keyFile(g, n)
+			data, err := os.ReadFile(r.path(file))
 			if err != nil {
 				continue
 			}
@@ -232,17 +237,38 @@ func (r *Repo) UnwrapKeys(ids []age.Identity) (map[string][]byte, string, error)
 				got[g], name = master, n
 				break
 			}
-			// A key matched but could not be used (e.g. wrong SSH passphrase).
 			var noMatch *age.NoIdentityMatchError
-			if err != nil && !errors.As(err, &noMatch) {
-				return nil, "", err
+			if err != nil && errors.As(err, &noMatch) {
+				continue
 			}
+			if keys.Damaged(data) {
+				damaged = append(damaged, DamagedFile{File: file, Name: n, Group: g})
+				continue
+			}
+			// A key matched but could not be used (e.g. wrong SSH passphrase).
+			if err == nil {
+				err = errors.New("it doesn't hold a repository key")
+			}
+			return nil, "", damaged, fmt.Errorf("%s: %w", file, err)
 		}
 	}
 	if len(got) == 0 {
-		return nil, "", ErrNoAccess
+		return nil, "", damaged, ErrNoAccess
 	}
-	return got, name, nil
+	return got, name, damaged, nil
+}
+
+// DamagedFile is an access file kis unlock skipped: Name's file for Group.
+type DamagedFile struct {
+	File, Name, Group string
+}
+
+// Repair is the command someone with access runs to write the file again.
+func (d DamagedFile) Repair() string {
+	if d.Group == crypt.DefaultGroup {
+		return "kis add " + d.Name + " --force"
+	}
+	return "kis add " + d.Name + " --group " + d.Group + " --force"
 }
 
 // Key cache, never committed: .git/kis/key for the default group (the

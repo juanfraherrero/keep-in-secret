@@ -350,6 +350,27 @@ their public key and pass it instead: `kis add NAME KEY`.
 access, and ask them to run `kis add YOUR_NAME KEY` and push. Then pull and
 run `kis unlock`.
 
+### `skipped .kis/keys/NAME.age: it is damaged`
+
+**Cause:** another partner's access file isn't a valid age file: truncated,
+edited by hand, or committed with merge conflict markers (two branches each
+changed it). Your unlock worked with your own file; NAME's unlock fails until
+it is repaired.
+
+**What to do:** if you have access, run the command the message names
+(`kis add NAME --force`, or `kis add NAME --group G --force` for a group's
+file). It writes NAME's file again from their public keys in
+`.kis/recipients.toml`. Commit and push.
+
+### `can't unlock: … these are damaged`
+
+**Cause:** none of the access files your keys could open is readable, and the
+files listed are damaged. One of them is probably yours.
+
+**What to do:** ask someone with access to run the repair the message names
+for your file, and push. Then pull and run `kis unlock` again. Asking to be
+added again (`kis add YOUR_NAME KEY`) isn't needed: you are still a partner.
+
 ### `not in group G: FILE stays encrypted`
 
 **Cause:** that file belongs to a group (`@G` in `.gitencrypt`) you are not a

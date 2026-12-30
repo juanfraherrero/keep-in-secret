@@ -422,6 +422,20 @@ func Unwrap(wrapped []byte, identities ...age.Identity) ([]byte, error) {
 	return io.ReadAll(r)
 }
 
+// Damaged reports whether wrapped isn't a valid age file at all, as opposed
+// to one that only doesn't open with the keys at hand: tried with a key
+// that can match nothing, a valid file reports no match, a damaged one a
+// parse error.
+func Damaged(wrapped []byte) bool {
+	probe, err := age.GenerateX25519Identity()
+	if err != nil {
+		return false
+	}
+	_, err = Unwrap(wrapped, probe)
+	var noMatch *age.NoIdentityMatchError
+	return !errors.As(err, &noMatch)
+}
+
 func truncate(s string) string {
 	if len(s) > 40 {
 		return s[:40] + "…"
