@@ -176,7 +176,7 @@ p.n("a2", 660, 450, 300, 60, "Uses <b>only</b> that key" + B + "(key files are i
 p.n("c", 300, 460, 300, 100, "Default locations, in order:" + B + "1. $KIS_IDENTITY (set but missing → error)" + B + "2. ~/.config/kis/identity" + B + "3. ~/.ssh/id_ed25519  4. ~/.ssh/id_rsa" + B + "(SSH passphrase: asked only if needed)")
 p.n("d3", 350, 580, 200, 90, "Found any?", "dec")
 p.n("x3", 660, 595, 300, 60, "Error: no key found → kis keygen" + B + "git is already wired", "bad")
-p.n("u", 300, 700, 300, 70, "<b>UnwrapKeys</b>: for each group, try every" + B + "member's .age file with your keys")
+p.n("u", 300, 700, 300, 90, "<b>UnwrapKeys</b>: for each group, try every" + B + "member's .age file with your keys;" + B + "a damaged one is skipped and named (#39)")
 p.n("d4", 350, 800, 200, 90, "Does one open?", "dec")
 p.n("x4", 660, 805, 320, 80, "Prints your public keys, exit 1" + B + "git is already wired: git add refuses" + B + "plaintext in secret files", "bad")
 p.n("sv", 300, 930, 300, 60, "ForgetKeys + save .git/kis/key" + B + "and .git/kis/groups/*")

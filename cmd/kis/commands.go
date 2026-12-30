@@ -1184,12 +1184,23 @@ func cmdUnlock(args []string) error {
 		ids = append(ids, id)
 		loaded = append(loaded, k)
 	}
-	masters, name, err := r.UnwrapKeys(ids)
+	masters, name, damaged, err := r.UnwrapKeys(ids)
 	if err != nil && !errors.Is(err, repo.ErrNoAccess) {
 		if strings.Contains(err.Error(), "decryption password incorrect") {
 			return failed(errors.New("incorrect passphrase for your SSH key; nothing was unlocked"))
 		}
 		return failed(err)
+	}
+	if err != nil && len(damaged) > 0 {
+		// One of these may be yours: "none of your keys has access" would
+		// send you to ask for access you already have (#39).
+		var b strings.Builder
+		b.WriteString("can't unlock: none of the access files your keys could open is readable, and these are damaged (truncated, edited, or left with merge conflict markers):")
+		for _, d := range damaged {
+			fmt.Fprintf(&b, "\n    %s  (repair: someone with access runs `%s`, then commits and pushes)", d.File, d.Repair())
+		}
+		b.WriteString("\n  If one of them is yours, unlock again after that repair is pushed")
+		return failed(errors.New(b.String()))
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "kis: none of your keys has access to this repository yet.")
@@ -1206,6 +1217,9 @@ func cmdUnlock(args []string) error {
 		}
 		fmt.Fprintln(os.Stderr, wiredNote)
 		return exitError{}
+	}
+	for _, d := range damaged {
+		fmt.Fprintf(os.Stderr, "kis: skipped %s: it is damaged (truncated, edited, or left with merge conflict markers). Someone with access runs `%s`, then commits and pushes\n", d.File, d.Repair())
 	}
 	// Keys of groups you were removed from must not stay current here. Every
 	// key cached before is retired: it can still read files encrypted with
