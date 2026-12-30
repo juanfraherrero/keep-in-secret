@@ -131,7 +131,12 @@ func unreadable(path string, data []byte) error {
 	return fmt.Errorf("found a key file at %s, but %w", path, ErrUnreadableKey)
 }
 
-// PublicKey returns the public key (recipient string) for a private key file.
+// PublicKey returns the public key (recipient string) for a private key
+// file, as kis uses it. An SSH key's comes from the private key itself, never
+// from a PATH.pub that may be stale (#36): PATH.pub is used only when it
+// matches, to keep its comment, or for an encrypted key in the old PEM
+// format, which doesn't contain its public key. A key type kis can't use is
+// an error.
 func PublicKey(path string) (string, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -147,18 +152,83 @@ func PublicKey(path string) (string, error) {
 		}
 		return "", fmt.Errorf("%s: unsupported age identity", path)
 	}
-	if pub, err := os.ReadFile(path + ".pub"); err == nil {
-		return strings.TrimSpace(string(pub)), nil
-	}
-	signer, err := ssh.ParsePrivateKey(data)
+	derived, err := sshPublicKey(path, data)
 	if err != nil {
-		var missing *ssh.PassphraseMissingError
-		if errors.As(err, &missing) && missing.PublicKey != nil {
-			return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(missing.PublicKey))), nil
-		}
+		return "", err
+	}
+	file := pubFileLine(path)
+	pub := derived
+	switch {
+	case derived == "" && file == "":
+		return "", fmt.Errorf("%s is passphrase-protected in the old PEM format, which doesn't include its public key: kis needs %s.pub next to it", path, path)
+	case derived == "":
+		pub = file
+	case file != "" && sameKey(file, derived):
+		pub = file
+	}
+	if _, err := ParseRecipient(pub); err != nil {
+		return "", fmt.Errorf("%s: %w", path, err)
+	}
+	return pub, nil
+}
+
+// MismatchedPubFile returns PATH.pub when it exists and doesn't belong to
+// the private key at path (so PublicKey ignored it), and "" otherwise,
+// including when the private key's public half can't be read.
+func MismatchedPubFile(path string) string {
+	data, err := os.ReadFile(path)
+	if err != nil || bytes.Contains(data, []byte("AGE-SECRET-KEY-")) {
+		return ""
+	}
+	derived, err := sshPublicKey(path, data)
+	if err != nil || derived == "" {
+		return ""
+	}
+	if _, err := os.Stat(path + ".pub"); err != nil {
+		return ""
+	}
+	if file := pubFileLine(path); !sameKey(file, derived) {
+		return path + ".pub"
+	}
+	return ""
+}
+
+// sshPublicKey reads the public half out of an SSH private key, without a
+// passphrase. It returns "" for an encrypted key in the old PEM format,
+// which doesn't contain it.
+func sshPublicKey(path string, data []byte) (string, error) {
+	signer, err := ssh.ParsePrivateKey(data)
+	if err == nil {
+		return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer.PublicKey()))), nil
+	}
+	var missing *ssh.PassphraseMissingError
+	if !errors.As(err, &missing) {
 		return "", unreadable(path, data)
 	}
-	return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer.PublicKey()))), nil
+	if missing.PublicKey == nil {
+		return "", nil
+	}
+	return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(missing.PublicKey))), nil
+}
+
+// pubFileLine is the first line of PATH.pub, or "" when there is none.
+func pubFileLine(path string) string {
+	data, err := os.ReadFile(path + ".pub")
+	if err != nil {
+		return ""
+	}
+	for _, l := range splitLines(string(data)) {
+		if l = strings.TrimSpace(l); l != "" {
+			return l
+		}
+	}
+	return ""
+}
+
+// sameKey compares two public key lines by type and key, ignoring comments.
+func sameKey(a, b string) bool {
+	fa, fb := strings.Fields(a), strings.Fields(b)
+	return len(fa) >= 2 && len(fb) >= 2 && fa[0] == fb[0] && fa[1] == fb[1]
 }
 
 // LoadIdentity parses a private key file. Passphrase-protected SSH keys only

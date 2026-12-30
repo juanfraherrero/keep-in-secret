@@ -133,6 +133,60 @@ KIS_PRIVATE_KEY)`), and `kis status` shows it on the `you` line.
   passphrase there; see
   [`KIS_PRIVATE_KEY: passphrase-protected SSH keys can't be used here`](#kis_private_key-passphrase-protected-ssh-keys-cant-be-used-here).
 
+### `PATH.pub doesn't match the private key PATH`
+
+**Cause:** `kis pubkey` found an SSH key whose `.pub` file belongs to another
+key: the key was regenerated and the old `.pub` kept, or one of the two was
+copied from another machine. kis ignores the `.pub` and uses the public key
+stored in the private key file, which is the one it prints.
+
+**What to do:** nothing for kis. Other tools still read the `.pub` file
+(GitHub, `ssh-copy-id`), so replace its content with the key `kis pubkey`
+prints, or delete it. If you created a repository with this key using a kis
+version before 0.4.1, see the next entry.
+
+### A repository I created with an SSH key: `none of your keys has access`
+
+Also, in the clone where you ran `kis init`, `kis status` says `you  not a
+partner`, while the files are still decrypted there.
+
+**Cause:** kis versions before 0.4.1 read an SSH key's public key from the
+`.pub` file next to it, without checking it (#36). With a stale `.pub`, `kis
+init` (or `kis add --force`) wrapped the repository key for the `.pub`'s key.
+Your clone works only because it cached the key; every other clone, yours
+included, can't unlock. Whoever holds the private half of that `.pub` can.
+
+**What to do:** in the clone that still has the key cached (`kis status`
+shows `unlocked`), with kis 0.4.1 or later:
+
+1. Run `kis pubkey` and copy the SSH key it prints.
+2. `kis add YOUR_NAME THAT_KEY --force`, then `kis rotate`.
+3. Commit and push. Every partner runs `kis unlock` after pulling.
+
+`kis rotate` is needed because the old access file stays in git history, and
+it opens with the `.pub`'s key. If you don't know whose key that `.pub` was,
+also change the secret values committed before.
+
+### `PATH is passphrase-protected in the old PEM format, which doesn't include its public key`
+
+**Cause:** an RSA key made by `ssh-keygen` before OpenSSH 7.8 (it starts with
+`-----BEGIN RSA PRIVATE KEY-----` and `Proc-Type: 4,ENCRYPTED`), and no
+`PATH.pub` next to it. Unlike the newer OpenSSH format, this one doesn't
+store the public key unencrypted, so kis can't find it without the
+passphrase.
+
+**What to do:** put the key's public half in `PATH.pub` (the `ssh-rsa …`
+line you gave GitHub or your servers), or convert the key to the OpenSSH
+format.
+
+### `none of the keys found can be used`
+
+**Cause:** `kis pubkey` found key files in the default locations, but none
+could be read. The lines above it name each file and why.
+
+**What to do:** fix the file each line names (see the entries for those
+messages), or create a kis key with `kis keygen`.
+
 ### `found a key file at PATH, but it can't be opened as an age or SSH private key`
 
 **Cause:** the file exists but is not a private key kis can read. It may be

@@ -18,7 +18,7 @@ Started 2026-11-25. Last updated 2026-12-27.
    `--group` takes one group (#34), `--force` skips groups you can't open and
    `github:USER` times out (#35).
 4. `kis unlock`: reviewed, fixes in progress (below).
-5. `kis pubkey`
+5. ~~`kis pubkey`~~: reviewed and fixed (below).
 6. `kis remove`
 7. `kis rotate`
 8. `kis lock`
@@ -49,6 +49,19 @@ Started 2026-11-25. Last updated 2026-12-27.
 6. ~~During a merge with a conflict on `.env`, `kis status` lists `.env`
    once per conflict stage and says "safe to push: yes"~~. Fixed with #8: it
    is listed once, as a conflict, and fails `--check`.
+
+## `kis pubkey` findings
+
+1. ~~A stale `~/.ssh/id_ed25519.pub` decides the public key: `kis init` wraps
+   the repository key for the `.pub`'s key, so the owner's other clones
+   can't unlock and the `.pub`'s owner can~~ (#36). Fixed: the public key
+   comes from the private key; a matching `.pub` keeps its comment. Recovery
+   for repositories made before the fix is in troubleshooting, tested by
+   `stale_pub_recover.txtar`.
+2. ~~`kis pubkey` exits 0 with no usable key, and writes warnings to
+   stdout~~ (#55).
+3. ~~An ECDSA key is printed as usable~~ (#55).
+4. ~~An encrypted PEM key without `.pub` is called corrupted~~ (#55).
 
 ## Loose ends
 

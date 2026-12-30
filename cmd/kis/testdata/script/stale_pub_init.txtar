@@ -32,7 +32,7 @@ encrypted .env
 exec kis unlock --identity $HOME/.ssh/id_ed25519
 stdout 'unlocked as owner'
 cmp .env $WORK/env
-exec kis status --identity $HOME/.ssh/id_ed25519
+exec kis status
 stdout 'you +owner'
 
 -- app/.env --
