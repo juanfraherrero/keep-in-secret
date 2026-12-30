@@ -38,6 +38,7 @@ Lines are commands; `!` in front expects failure (or negates an assertion);
 | `changed NAME +a ~m -d` | **Exactly** these files were added / modified / deleted since `snapshot NAME` (globs allowed) |
 | `github USER FILE` | Serve FILE as `https://github.com/USER.keys` (for `kis add NAME github:USER`) |
 | `sshkey [-rsa\|-ecdsa] [-pem] [-passphrase P] COMMENT PATH` | Write an SSH key pair (no ssh-keygen needed). `-pem`: RSA in the old PEM format, whose encrypted form has no public key inside |
+| `legacy FILE` | Stage FILE in the v1 format kis wrote before 0.4, with the cached default key (run from the repo root) |
 | `binfile PATH` | Write a binary file with every byte value (NUL, CR, LF…), like a keystore |
 | `pubkey VAR` | Run `kis pubkey` and store the current person's first public key in `$VAR` |
 | `readvar [-quote] VAR FILE [REGEXP]` | Set `$VAR` to FILE's content, or its first REGEXP match (`readvar KEY stdout 'AGE-SECRET-KEY-\S+'`). `-quote` escapes it for use as a pattern (`grep $KEY file`) |

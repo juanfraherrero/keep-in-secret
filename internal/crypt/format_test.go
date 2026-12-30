@@ -35,7 +35,7 @@ func TestFormatV1StillDecrypts(t *testing.T) {
 	if err != nil || !bytes.Equal(got, plain) {
 		t.Fatalf("cannot decrypt v1 fixture: %v", err)
 	}
-	if !bytes.Equal(c.encryptLegacy(plain), v1) {
+	if !bytes.Equal(c.EncryptLegacy(plain), v1) {
 		t.Fatal("legacy encoding changed: v1 fixture no longer matches")
 	}
 }

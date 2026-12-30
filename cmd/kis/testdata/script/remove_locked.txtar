@@ -1,0 +1,31 @@
+# In a locked clone, kis remove said "you are not in group default, so you
+# can't rotate its key", though you are a member: the clone only needs
+# kis unlock. kis rotate shares the check.
+
+cd app
+exec git init -q
+exec kis init -y --name owner
+exec git add .
+exec git commit -qm init
+exec git remote add origin $REMOTE
+exec git push -q -u origin main
+as bob
+exec kis keygen
+pubkey BOB
+as owner
+exec kis add bob $BOB
+exec git commit -qm bob
+exec git push -q
+
+exec kis lock
+! exec kis remove bob
+stderr 'kis unlock'
+! stderr 'not in group'
+exists .kis/keys/bob.age
+
+! exec kis rotate
+stderr 'kis unlock'
+! stderr 'not in group'
+
+-- app/.env --
+DB=v1

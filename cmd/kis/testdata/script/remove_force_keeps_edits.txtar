@@ -1,0 +1,44 @@
+# kis remove --force re-encrypted the working copy, so an uncommitted edit
+# to a secret was staged and went out with the "commit and push" that
+# follows. The rotation must re-encrypt what git stores and leave the edit
+# where it was: in the working copy, unstaged.
+
+cd app
+exec git init -q
+exec kis init -y --name owner
+exec git add .
+exec git commit -qm init
+exec git remote add origin $REMOTE
+exec git push -q -u origin main
+as bob
+exec kis keygen
+pubkey BOB
+as owner
+exec kis add bob $BOB
+exec git commit -qm bob
+exec git push -q
+
+cp $WORK/edited .env
+exec kis remove bob --force
+
+# The index holds the committed value, encrypted with the new key.
+exec git cat-file blob :.env
+cp stdout $WORK/staged
+stdin $WORK/staged
+exec kis smudge
+stdout '^DB=v1$'
+
+# The edit is still in the working copy, not staged.
+grep 'DB=edited' .env
+exec git diff --name-only
+stdout '^\.env$'
+
+# What gets committed uses the current key.
+exec git commit -qm 'remove bob'
+stored HEAD .env
+exec kis status --check
+
+-- app/.env --
+DB=v1
+-- edited --
+DB=edited

@@ -214,9 +214,10 @@ func (c *Cipher) Encrypt(plain []byte) []byte {
 	return c.seal(c.header, plain)
 }
 
-// encryptLegacy writes the pre-v3 format; only tests use it, to check that
-// old files still decrypt.
-func (c *Cipher) encryptLegacy(plain []byte) []byte { return c.seal(c.legacy, plain) }
+// EncryptLegacy writes the pre-v3 format (v1, or v2 for a named group), as
+// kis before 0.4 did. kis itself never calls it: tests use it to make the
+// files old repositories still hold.
+func (c *Cipher) EncryptLegacy(plain []byte) []byte { return c.seal(c.legacy, plain) }
 
 func (c *Cipher) seal(header, plain []byte) []byte {
 	nonce := c.nonce(plain)

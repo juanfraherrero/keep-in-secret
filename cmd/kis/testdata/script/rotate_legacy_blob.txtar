@@ -1,0 +1,39 @@
+# A repository from before kis 0.4 stores v1 files, which carry no key ID.
+# kis rotate is how it gets key IDs, so re-encrypting what git stores must
+# read a v1 blob with the old key before switching to the new one. This
+# guards the new approach; the old one (re-cleaning the working copy) passes.
+
+cd app
+exec git init -q
+exec kis init -y --name owner
+exec git add .
+exec git commit -qm init
+exec git remote add origin $REMOTE
+exec git push -q -u origin main
+as bob
+exec kis keygen
+pubkey BOB
+as owner
+exec kis add bob $BOB
+exec git commit -qm bob
+exec git push -q
+
+legacy .env
+exec git commit -qm 'as kis 0.3 stored it'
+exec git cat-file blob HEAD:.env
+stdout 'KIS.v1'
+
+# --force: the staged v1 blob has no stat info, so git re-cleans .env to v3
+# and old kis calls it uncommitted. A real upgraded clone isn't flagged.
+exec kis rotate --force
+exec git cat-file blob :.env
+stdout 'KIS.v3'
+cp stdout $WORK/staged
+stdin $WORK/staged
+exec kis smudge
+stdout '^DB=v1$'
+exec git commit -qm rotate
+exec kis status --check
+
+-- app/.env --
+DB=v1

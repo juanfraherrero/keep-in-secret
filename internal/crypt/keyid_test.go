@@ -61,7 +61,7 @@ func TestLegacyFormatsStillDecrypt(t *testing.T) {
 	k := NewKey()
 	for _, group := range []string{DefaultGroup, "prod"} {
 		c, _ := NewGroup(k, group)
-		legacy := c.encryptLegacy([]byte("OLD=1\n"))
+		legacy := c.EncryptLegacy([]byte("OLD=1\n"))
 		want := Magic
 		if group != DefaultGroup {
 			want = MagicV2

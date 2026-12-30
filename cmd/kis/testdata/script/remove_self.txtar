@@ -1,0 +1,34 @@
+# kis remove YOUR_NAME works (the others keep access), but this clone caches
+# the new key, so it keeps reading new commits until it is locked. The output
+# says so and names kis lock; removing someone else doesn't.
+
+cd app
+exec git init -q
+exec kis init -y --name owner
+exec git add .
+exec git commit -qm init
+exec git remote add origin $REMOTE
+exec git push -q -u origin main
+as bob
+exec kis keygen
+pubkey BOB
+as owner
+exec kis add bob $BOB
+exec git commit -qm bob
+exec git push -q
+
+exec kis remove bob
+! stdout 'kis lock'
+exec git commit -qm 'remove bob'
+
+as ana
+exec kis keygen
+pubkey ANA
+as owner
+exec kis add ana $ANA
+exec git commit -qm ana
+exec kis remove owner
+stdout 'kis lock'
+
+-- app/.env --
+DB=v1

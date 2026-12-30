@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/ed25519"
@@ -321,6 +322,30 @@ var scriptCmds = map[string]func(ts *testscript.TestScript, neg bool, args []str
 		ts.Check(os.WriteFile(path, pem.EncodeToMemory(block), 0o600))
 		line := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(pub))) + " " + comment + "\n"
 		ts.Check(os.WriteFile(path+".pub", []byte(line), 0o644))
+	},
+
+	// legacy FILE: stage FILE (default group) in the v1 format, with the key
+	// cached in .git/kis/key, as kis before 0.4 stored it. Run it from the
+	// repository root.
+	"legacy": func(ts *testscript.TestScript, neg bool, args []string) {
+		if neg || len(args) != 1 {
+			ts.Fatalf("usage: legacy FILE")
+		}
+		key, err := os.ReadFile(ts.MkAbs(".git/kis/key"))
+		ts.Check(err)
+		c, err := crypt.New(key)
+		ts.Check(err)
+		blob := c.EncryptLegacy([]byte(ts.ReadFile(args[0])))
+		git := func(stdin []byte, a ...string) string {
+			cmd := exec.Command("git", a...)
+			cmd.Dir = ts.MkAbs(".")
+			cmd.Stdin = bytes.NewReader(stdin)
+			out, err := cmd.Output()
+			ts.Check(err)
+			return strings.TrimSpace(string(out))
+		}
+		sha := git(blob, "hash-object", "-w", "--stdin", "--no-filters")
+		git(nil, "update-index", "--cacheinfo", "100644,"+sha+","+args[0])
 	},
 
 	// pubkey VAR: store the current person's first public key in $VAR.
