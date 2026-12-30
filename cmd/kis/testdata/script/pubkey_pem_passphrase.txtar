@@ -1,0 +1,23 @@
+# kis pubkey review: an RSA key in the old PEM format with a passphrase
+# doesn't carry its public key, so kis needs id_rsa.pub next to it. Without
+# it the error says so, instead of calling the file corrupted.
+
+sshkey -rsa -pem -passphrase 'open sesame' me@laptop $HOME/.ssh/id_rsa
+cp $HOME/.ssh/id_rsa.pub $WORK/id_rsa.pub
+rm $HOME/.ssh/id_rsa.pub
+
+! exec kis pubkey --identity $HOME/.ssh/id_rsa
+! stdout .
+stderr 'passphrase'
+stderr 'id_rsa\.pub'
+! stderr 'corrupted'
+
+# Found in the default place, the same explanation.
+! exec kis pubkey
+stderr 'id_rsa\.pub'
+! stderr 'corrupted'
+
+# With the .pub back, the key is usable.
+cp $WORK/id_rsa.pub $HOME/.ssh/id_rsa.pub
+exec kis pubkey
+stdout '^ssh-rsa '

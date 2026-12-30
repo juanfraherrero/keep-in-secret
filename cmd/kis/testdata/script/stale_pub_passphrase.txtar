@@ -1,0 +1,36 @@
+# Issue #36, passphrase-protected OpenSSH key: its public half is stored
+# unencrypted inside the private key file, so a stale .pub must not win there
+# either, and kis init still needs no passphrase.
+[!unix] skip 'needs a pseudo-terminal'
+
+sshkey -passphrase 'open sesame' owner@laptop $HOME/.ssh/id_ed25519
+readvar -quote REAL $HOME/.ssh/id_ed25519.pub 'AAAA\S+'
+sshkey other@elsewhere $WORK/other
+readvar -quote OTHER $WORK/other.pub 'AAAA\S+'
+cp $WORK/other.pub $HOME/.ssh/id_ed25519.pub
+
+cd app
+exec git init -q
+exec git remote add origin $REMOTE
+exec kis init -y --name owner --identity $HOME/.ssh/id_ed25519
+! stderr 'Passphrase'
+grep $REAL .kis/recipients.toml
+! grep $OTHER .kis/recipients.toml
+exec git add -A
+exec git commit -qm init
+exec git push -q origin HEAD:main
+
+cd $WORK
+exec git clone -q $REMOTE fresh
+cd fresh
+ttyin -stdin $WORK/right
+exec kis unlock --identity $HOME/.ssh/id_ed25519
+stdout 'unlocked as owner'
+cmp .env $WORK/env
+
+-- right --
+open sesame
+-- app/.env --
+TOKEN=abc
+-- env --
+TOKEN=abc

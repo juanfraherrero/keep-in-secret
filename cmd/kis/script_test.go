@@ -2,10 +2,13 @@ package main
 
 import (
 	"crypto"
+	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/pem"
 	"flag"
 	"fmt"
@@ -261,14 +264,20 @@ var scriptCmds = map[string]func(ts *testscript.TestScript, neg bool, args []str
 		st.github[args[0]] = ts.ReadFile(args[1])
 	},
 
-	// sshkey [-rsa] [-passphrase P] COMMENT PATH: write an OpenSSH key pair
-	// (PATH and PATH.pub) without depending on ssh-keygen being installed.
+	// sshkey [-rsa|-ecdsa] [-pem] [-passphrase P] COMMENT PATH: write an SSH
+	// key pair (PATH and PATH.pub) without depending on ssh-keygen being
+	// installed. -pem writes an RSA key in the old PEM format (PKCS#1), whose
+	// encrypted form, unlike OpenSSH's, doesn't carry the public key.
 	"sshkey": func(ts *testscript.TestScript, neg bool, args []string) {
-		rsaKey, passphrase := false, ""
+		rsaKey, ecdsaKey, pemFormat, passphrase := false, false, false, ""
 		for len(args) > 0 && strings.HasPrefix(args[0], "-") {
 			switch args[0] {
 			case "-rsa":
 				rsaKey, args = true, args[1:]
+			case "-ecdsa":
+				ecdsaKey, args = true, args[1:]
+			case "-pem":
+				pemFormat, args = true, args[1:]
 			case "-passphrase":
 				if len(args) < 2 {
 					ts.Fatalf("-passphrase needs a value")
@@ -278,20 +287,29 @@ var scriptCmds = map[string]func(ts *testscript.TestScript, neg bool, args []str
 				ts.Fatalf("unknown flag %s", args[0])
 			}
 		}
-		if neg || len(args) != 2 {
-			ts.Fatalf("usage: sshkey [-rsa] [-passphrase P] COMMENT PATH")
+		if neg || len(args) != 2 || (pemFormat && !rsaKey) {
+			ts.Fatalf("usage: sshkey [-rsa|-ecdsa] [-pem] [-passphrase P] COMMENT PATH (-pem needs -rsa)")
 		}
 		comment, path := args[0], ts.MkAbs(args[1])
 		var priv crypto.Signer
 		var err error
-		if rsaKey {
+		switch {
+		case rsaKey:
 			priv, err = rsa.GenerateKey(rand.Reader, 2048)
-		} else {
+		case ecdsaKey:
+			priv, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		default:
 			_, priv, err = ed25519.GenerateKey(rand.Reader)
 		}
 		ts.Check(err)
 		var block *pem.Block
-		if passphrase != "" {
+		if pemFormat {
+			block = &pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(priv.(*rsa.PrivateKey))}
+			if passphrase != "" {
+				// Deprecated in Go, and still what old ssh-keygen wrote.
+				block, err = x509.EncryptPEMBlock(rand.Reader, block.Type, block.Bytes, []byte(passphrase), x509.PEMCipherAES128)
+			}
+		} else if passphrase != "" {
 			block, err = ssh.MarshalPrivateKeyWithPassphrase(priv, comment, []byte(passphrase))
 		} else {
 			block, err = ssh.MarshalPrivateKey(priv, comment)
@@ -336,9 +354,18 @@ var scriptCmds = map[string]func(ts *testscript.TestScript, neg bool, args []str
 	// readvar VAR FILE [REGEXP]: set $VAR to FILE's content, or to the first
 	// match of REGEXP in it (FILE may be stdout, e.g. a key kis printed once).
 	"readvar": func(ts *testscript.TestScript, neg bool, args []string) {
-		if neg || len(args) < 2 || len(args) > 3 {
-			ts.Fatalf("usage: readvar VAR FILE [REGEXP]")
+		quote := len(args) > 0 && args[0] == "-quote"
+		if quote {
+			args = args[1:]
 		}
+		if neg || len(args) < 2 || len(args) > 3 {
+			ts.Fatalf("usage: readvar [-quote] VAR FILE [REGEXP]")
+		}
+		defer func() {
+			if quote {
+				ts.Setenv(args[0], regexp.QuoteMeta(ts.Getenv(args[0])))
+			}
+		}()
 		v := ts.ReadFile(args[1])
 		if len(args) == 3 {
 			m := regexp.MustCompile(args[2]).FindString(v)

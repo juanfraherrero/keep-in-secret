@@ -1,0 +1,23 @@
+# kis pubkey review: stdout carries only public keys. A key file that can't
+# be read is reported on stderr, and when no key can be used the command
+# fails, so `kis pubkey` in a script never yields a warning as a "key".
+
+mkdir $HOME/.ssh
+cp $WORK/garbage $HOME/.ssh/id_ed25519
+
+# The only key is unreadable: exit 1, nothing on stdout.
+! exec kis pubkey
+! stdout .
+stderr 'id_ed25519'
+
+# One good key next to the broken one: the good one on stdout, the broken
+# one on stderr.
+exec kis keygen
+exec kis pubkey
+stdout '^age1'
+! stdout 'id_ed25519:'
+! stdout '!'
+stderr 'id_ed25519'
+
+-- garbage --
+this is not a key
