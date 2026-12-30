@@ -1,0 +1,20 @@
+# Issue #36: kis pubkey shows the public key of the private key it uses, not
+# a stale .pub next to it, and says the .pub doesn't match. A matching .pub
+# keeps its comment.
+
+sshkey owner@laptop $HOME/.ssh/id_ed25519
+readvar -quote REAL $HOME/.ssh/id_ed25519.pub 'AAAA\S+'
+
+# Matching .pub: its line, comment included; no warning.
+exec kis pubkey
+stdout '^ssh-ed25519 '$REAL' owner@laptop$'
+! stderr .
+
+# Stale .pub: the private key's public half, and a warning naming the .pub.
+sshkey other@elsewhere $WORK/other
+readvar -quote OTHER $WORK/other.pub 'AAAA\S+'
+cp $WORK/other.pub $HOME/.ssh/id_ed25519.pub
+exec kis pubkey
+stdout '^ssh-ed25519 '$REAL
+! stdout $OTHER
+stderr 'id_ed25519\.pub doesn''t match'

@@ -115,7 +115,7 @@ matches at the repository root; use `**/` to match at any depth (monorepos).
 - `kis rotate [--group G]`: new key(s), re-encrypt
 - `kis unlock [--identity PATH]` (or `KIS_PRIVATE_KEY`) / `kis lock [--force]`: decrypt / re-encrypt this clone
 - `kis keygen [--force [-y]]`: create the developer's age key, or print it if it exists. `--force` replaces it (the old one becomes `identity.bak`; an older backup is deleted only after a prompt or `-y`), and repositories then still only know the old key
-- `kis pubkey [--identity PATH]`: personal key management (`pubkey` prints the keys kis uses here and where each comes from). Accepted keys: age (`age1…`), SSH ed25519, SSH RSA; ECDSA and security keys (`sk-`) are refused
+- `kis pubkey [--identity PATH]`: personal key management (`pubkey` prints the keys kis uses here and where each comes from: only `# source` lines and keys on stdout, warnings on stderr, exit 1 when no key can be used; an SSH key's public key comes from the private key, never from a `.pub` that doesn't match it). Accepted keys: age (`age1…`), SSH ed25519, SSH RSA; ECDSA and security keys (`sk-`) are refused
 
 ## Docs
 

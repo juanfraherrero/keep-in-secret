@@ -134,7 +134,7 @@ using it as is when there isn't). To change it later, see
    kis keygen          # macOS/Linux: ~/.config/kis/identity   Windows: %APPDATA%\kis\identity
    ```
    It prints a public key (`age1…`) to send over. An existing SSH key also works:
-   send `~/.ssh/id_ed25519.pub`.
+   send what `kis pubkey` prints for it.
 2. **Owner** grants access, then commits and pushes:
    ```sh
    kis add ana age1…            # or: kis add ana github:ana   or: kis add ana ana.pub
@@ -411,7 +411,11 @@ wins:
 A source that is set but unusable (a missing file, a `KIS_PRIVATE_KEY` that
 isn't a key) is an error; kis never falls back to the next one. Each command
 says which key it used (`unlocked as ana (key /home/ana/.ssh/id_ed25519)`), and
-`kis pubkey` prints every key it would use with its source.
+`kis pubkey` prints every key it would use with its source: only keys on
+stdout, warnings on stderr, and exit status 1 when no key can be used. For an
+SSH key, kis reads the public key from the private key file. A `.pub` file
+next to it is used only when it matches (for its comment); one that doesn't
+is ignored, and `kis pubkey` says so.
 
 For a key anywhere else (`~/.ssh/id_ed25519_work`, one key per client…), pass
 `--identity PATH`. `PATH` is always your **private** key file, also at

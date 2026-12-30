@@ -244,7 +244,11 @@ A source that is set but unusable (missing file, a variable that isn't a key)
 is an error and never falls through to the next step. Commands report the
 source (`unlocked as ci (key from KIS_PRIVATE_KEY)`, `(key from --identity
 PATH)`, `(key /home/ana/.ssh/id_ed25519)`); `kis pubkey` prints each key with its
-source. `kis init` follows the rule too: with `--identity` or
+source. An SSH key's public key is read from the private key file, also when
+it has a passphrase (the OpenSSH format stores the public half unencrypted).
+`PATH.pub` is used only when it matches, to keep its comment, or for an
+encrypted key in the old PEM format, which doesn't contain it. A stale `.pub`
+would otherwise wrap the repository key for someone else's key (#36). `kis init` follows the rule too: with `--identity` or
 `KIS_PRIVATE_KEY` it uses that key as the first partner (and with the
 variable writes no key file); otherwise it offers the default-location keys
 or a new age key. Paths are not stored anywhere; only the public key is

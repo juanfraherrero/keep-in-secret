@@ -1,0 +1,42 @@
+# Issue #36: recovering a repository whose key was wrapped to a stale .pub by
+# a kis version before the fix (docs/troubleshooting.md). The clone that still
+# has the key cached replaces the owner's key with the one kis pubkey prints,
+# and rotates, because the old access file in history opens for the .pub's
+# owner.
+
+sshkey owner@laptop $HOME/.ssh/id_ed25519
+sshkey other@elsewhere $WORK/other
+cd app
+exec git init -q
+exec git remote add origin $REMOTE
+# The broken state: the repository key wrapped to "other" (what an old kis
+# init did with other's key in id_ed25519.pub).
+exec kis init -y --name owner --identity $WORK/other
+exec git add -A
+exec git commit -qm init
+exec git push -q origin HEAD:main
+
+# What the owner sees in the clone that still works.
+exec kis status
+stdout 'state +unlocked'
+stdout 'you +not a partner'
+
+# The documented fix.
+pubkey REAL
+exec kis add owner $REAL --force
+exec kis rotate
+exec git commit -qam 'kis: replace the owner key'
+exec git push -q origin HEAD:main
+
+cd $WORK
+exec git clone -q $REMOTE fresh
+cd fresh
+exec kis unlock
+stdout 'unlocked as owner'
+cmp .env $WORK/env
+! exec kis unlock --identity $WORK/other
+
+-- app/.env --
+TOKEN=abc
+-- env --
+TOKEN=abc

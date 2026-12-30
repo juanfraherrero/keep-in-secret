@@ -597,8 +597,10 @@ func printKeygenNext(pub string) {
 }
 
 // cmdPubkey prints the public keys the key rule selects here, each with its
-// source, so "which key is kis using?" has one answer.
+// source, so "which key is kis using?" has one answer. stdout carries only
+// "# source" lines and keys; every warning goes to stderr.
 func cmdPubkey(args []string) error {
+	msgOut = os.Stderr
 	fs := newFlags("pubkey")
 	identityFlag(fs)
 	if pos := parseFlags(fs, args); len(pos) > 0 {
@@ -608,6 +610,15 @@ func cmdPubkey(args []string) error {
 	if err != nil {
 		return err
 	}
+	// A .pub that isn't the private key's own: kis ignores it, but other
+	// tools (GitHub, ssh-copy-id) would send it (#36).
+	checkPub := func(k keys.Key) {
+		if k.Path != "" && k.Type == keys.TypeSSH {
+			if m := keys.MismatchedPubFile(k.Path); m != "" {
+				warn("%s doesn't match the private key %s: kis uses the private key's public key, printed here", m, k.Path)
+			}
+		}
+	}
 	switch res.From {
 	case keys.FromEnv:
 		k := res.Keys[0]
@@ -615,22 +626,29 @@ func cmdPubkey(args []string) error {
 		return nil
 	case keys.FromFlag:
 		k := res.Keys[0]
+		checkPub(k)
 		fmt.Printf("# %s (%s, from --identity); other keys are ignored\n%s\n", k.Path, k.Type, k.Pub)
 		return nil
 	}
 	if len(res.Keys) == 0 {
 		return errors.New("no keys found: run `kis keygen`")
 	}
+	printed := 0
 	for _, k := range res.Keys {
 		if k.Err != nil {
 			warn("%s: %v", k.Path, k.Err)
 			continue
 		}
+		checkPub(k)
 		from := ""
 		if k.Label != "" {
 			from = ", from " + k.Label
 		}
 		fmt.Printf("# %s (%s%s)\n%s\n", k.Path, k.Type, from, k.Pub)
+		printed++
+	}
+	if printed == 0 {
+		return errors.New("none of the keys found can be used (see above): fix the file, or run `kis keygen` to create a kis key")
 	}
 	return nil
 }

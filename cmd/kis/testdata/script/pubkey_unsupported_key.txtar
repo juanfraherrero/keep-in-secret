@@ -1,0 +1,15 @@
+# kis pubkey review: an ECDSA key can't be used by kis (age supports SSH
+# ed25519 and RSA only), so kis pubkey refuses it instead of printing it as
+# the key to send.
+
+sshkey -ecdsa me@laptop $HOME/.ssh/id_ecdsa
+
+! exec kis pubkey --identity $HOME/.ssh/id_ecdsa
+! stdout ecdsa
+stderr 'unsupported key type'
+stderr 'ecdsa-sha2-nistp256'
+
+env KIS_IDENTITY=$HOME/.ssh/id_ecdsa
+! exec kis pubkey
+! stdout ecdsa
+stderr 'unsupported key type'
