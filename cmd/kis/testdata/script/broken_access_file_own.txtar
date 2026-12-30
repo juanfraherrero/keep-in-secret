@@ -34,9 +34,23 @@ exec git clone -q $REMOTE bob
 cd bob
 ! exec kis unlock
 stderr '\.kis/keys/bob\.age'
+stderr 'kis add bob --force'
 ! stderr 'none of your keys has access'
 ! exists .git/kis/key
 encrypted .env
+
+# The repair the message names, by a partner with access: bob unlocks.
+as owner
+cd $WORK/app
+exec kis add bob --force
+exec git commit -qm 'repair bob.age'
+exec git push -q
+as bob
+cd $WORK/bob
+exec git pull -q
+exec kis unlock
+stdout 'unlocked as bob'
+grep 'DB=v1' .env
 
 -- app/.env --
 DB=v1

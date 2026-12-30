@@ -1,0 +1,60 @@
+# Issue #39, in a group: ana's access file for group prod is damaged. Her
+# unlock still opens the default group, names the damaged file with the
+# repair for that group, and after the repair she reads prod too.
+
+cd app
+exec git init -q
+exec kis init -y --name owner
+exec git add .
+exec git commit -qm init
+exec git remote add origin $REMOTE
+exec git push -q -u origin main
+as ana
+exec kis keygen
+pubkey ANA
+as owner
+exec kis add ana $ANA
+exec kis add ana --group prod
+cp $WORK/prodenv .env.production
+exec git add .
+exec git commit -qm 'partners, prod'
+exec git push -q
+
+# Ana's prod access file gets damaged.
+cp $WORK/garbage .kis/keys/prod/ana.age
+exec git commit -qam 'damaged prod/ana.age'
+exec git push -q
+
+as ana
+cd $WORK
+exec git clone -q $REMOTE ana
+cd ana
+exec kis unlock
+stdout 'unlocked as ana'
+stderr '\.kis/keys/prod/ana\.age'
+stderr 'kis add ana --group prod --force'
+grep 'DB=v1' .env
+encrypted .env.production
+
+# The repair for the group works.
+as owner
+cd $WORK/app
+exec kis add ana --group prod --force
+exec git commit -qm 'repair prod/ana.age'
+exec git push -q
+as ana
+cd $WORK/ana
+exec git pull -q
+exec kis unlock
+! stderr 'skipped'
+grep 'PROD=1' .env.production
+
+-- app/.env --
+DB=v1
+-- app/.gitencrypt --
+.env
+.env.production @prod
+-- prodenv --
+PROD=1
+-- garbage --
+not an age file

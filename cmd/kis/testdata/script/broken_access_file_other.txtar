@@ -35,7 +35,21 @@ exec git clone -q $REMOTE bob
 cd bob
 exec kis unlock
 stderr '\.kis/keys/ana\.age'
+stderr 'kis add ana --force'
 ! encrypted .env
+grep 'DB=v1' .env
+
+# The repair the message names works: ana unlocks afterwards.
+exec kis add ana --force
+exec git commit -qm 'repair ana.age'
+exec git push -q
+as ana
+cd $WORK
+exec git clone -q $REMOTE ana
+cd ana
+exec kis unlock
+stdout 'unlocked as ana'
+! stderr 'skipped'
 grep 'DB=v1' .env
 
 -- app/.env --
