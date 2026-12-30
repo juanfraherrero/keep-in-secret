@@ -31,18 +31,43 @@ cd bobclone
 exec kis unlock
 cmp .env $WORK/v1
 
-# --- an uncommitted change: remove refuses and changes nothing ---
+# --- a locked clone: remove refuses and changes nothing ---
 as owner
 cd $WORK/app
-cp $WORK/v2 .env
+exec kis lock
 snapshot before-remove
 ! exec kis remove bob
-stderr 'uncommitted changes in \.env: commit them first or use --force'
+stderr 'kis unlock'
 changed before-remove
 exists .kis/keys/bob.age
 grep '^bob = ' .kis/recipients.toml
+exec kis unlock
 
-# --- after committing, the retry rotates the key ---
+# --- a staged secret this clone can't decrypt (another repository's key):
+# remove reads what git stores before deleting anything, so it refuses and
+# changes nothing (#57) ---
+cd $WORK/other
+exec git init -q
+exec kis init -y --name stranger
+exec git add .
+exec git commit -qm init
+exec git cat-file blob HEAD:.env
+cp stdout $WORK/foreign
+cd $WORK/app
+exec git hash-object -w --no-filters $WORK/foreign
+readvar SHA stdout '[0-9a-f]{40}'
+exec git update-index --cacheinfo 100644,$SHA,.env
+snapshot before-remove2
+! exec kis remove bob
+stderr 'can''t decrypt the staged \.env'
+stderr 'kis unlock'
+changed before-remove2
+exists .kis/keys/bob.age
+grep '^bob = ' .kis/recipients.toml
+exec git reset -q -- .env
+
+# --- the retry rotates the key ---
+cp $WORK/v2 .env
 exec git commit -qam 'edit'
 exec kis remove bob
 stdout '✓ new repository key for carol, owner; re-encrypted 1 file\(s\)'
@@ -75,6 +100,8 @@ stdout 'run `kis rotate`'
 ! stdout 'get the new key automatically'
 ! grep carol .kis/recipients.toml
 
+-- other/.env --
+FOREIGN=1
 -- app/.env --
 DB_PASS=hunter2
 -- v1 --

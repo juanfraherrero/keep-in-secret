@@ -475,6 +475,48 @@ current key and can decrypt new secrets. Run `kis rotate` (it rotates every
 group you are in), and ask a member of each group you are not in to run it
 too. Then commit and push.
 
+### `kis remove`: `this clone is locked, so it can't rotate the key`
+
+**Cause:** this clone holds no key (`kis lock`, or never unlocked), so it
+can't make and share a new one.
+
+**What to do:** run `kis unlock`, then run `kis remove` again. Nothing was
+changed.
+
+### `can't decrypt the staged FILE: it is encrypted with a key this clone doesn't have`
+
+**Cause:** `kis remove` or `kis rotate` re-encrypts what git stores for each
+secret, and FILE's staged copy was encrypted with a key this clone never had
+(committed from a clone whose key was out of date, or merged from elsewhere).
+
+**What to do:** run `kis unlock`; it re-encrypts such files when this clone
+has the old key, or names them. Then run the command again. Nothing was
+changed.
+
+### `can't read the staged FILE (an unresolved merge conflict?)`
+
+**Cause:** FILE has no single staged version, usually because a merge left
+it in conflict.
+
+**What to do:** resolve the conflict and `git add FILE`, then run the
+command again. Nothing was changed.
+
+### `kis remove --no-rotate`: `NAME's copy of the key still opens everything committed from now on`
+
+**Cause:** `--no-rotate` removes NAME's access file but keeps the key, and
+NAME's clone (or anyone who copied its key) still has it.
+
+**What to do:** if that matters, run `kis rotate` (every group you are in),
+and ask a member of each group you are not in to run
+`kis rotate --group G`. Commit and push.
+
+### `kis remove`: `you removed yourself: this clone still holds the new key`
+
+**Cause:** the other partners keep access, but the rotation cached the new
+key in this clone, so it can read what is committed from now on.
+
+**What to do:** commit and push, then run `kis lock`.
+
 ### `cannot remove the last member of group G: nobody could decrypt its files`
 
 **Cause:** `kis remove NAME` removes NAME from every group, and NAME is the

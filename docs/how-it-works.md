@@ -329,10 +329,16 @@ checks the files out again as ciphertext. It refuses if you have uncommitted cha
 `kis remove ana` rotates every group ana was in (`--group prod` limits it to
 one), and for each:
 
-1. it makes sure working copies are plaintext and have no uncommitted edits,
-2. it generates a new master key and re-wraps it for each remaining partner,
-3. it runs `git add --renormalize` on the group's secrets (re-encrypting with the new key),
-4. it deletes ana's `.age` file there; once she is in no group, also her `recipients.toml` entry.
+1. it reads what git stores (the index) for the group's secrets, each blob
+   with the key that made it, before anything is written: a file it can't
+   read stops it there,
+2. it deletes ana's `.age` file there; once she is in no group, also her `recipients.toml` entry,
+3. it generates a new master key and re-wraps it for each remaining partner,
+4. it stores those secrets in the index again, encrypted with the new key.
+
+Working copies are not touched: an uncommitted edit to a secret stays in the
+working copy, unstaged, and is encrypted with the new key when you `git add`
+it. `kis rotate` re-encrypts the same way.
 
 Other groups' keys and ciphertext are untouched.
 
