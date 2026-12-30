@@ -899,7 +899,7 @@ func normalizeKey(pub string) string {
 func cmdRemove(args []string) error {
 	fs := newFlags("remove")
 	noRotate := fs.Bool("no-rotate", false, "skip rotating the group keys (they could still decrypt future changes)")
-	force := fs.Bool("force", false, "rotate even with uncommitted changes to encrypted files")
+	fs.Bool("force", false, "no longer needed: uncommitted changes are left as they are")
 	groupFlag := fs.String("group", "", "only remove them from this group (default: every group, and the partner list)")
 	pos := parseFlags(fs, args)
 	if len(pos) != 1 {
@@ -945,19 +945,34 @@ func cmdRemove(args []string) error {
 		}
 		if _, err := r.GroupKey(g); errors.Is(err, repo.ErrStaleKey) {
 			return err
+		} else if err != nil && len(r.HeldGroups()) == 0 && len(r.StaleGroups()) == 0 {
+			// No key at all here: locked, not outside the group (#58).
+			return errors.New("this clone is locked, so it can't rotate the key: run `kis unlock`, then remove again")
 		} else if err != nil {
 			return fmt.Errorf("you are not in group %s, so you can't rotate its key; ask one of %s, or use --no-rotate", g, strings.Join(r.Members(g), ", "))
 		}
-		if err := checkClean(r, g, *force); err != nil {
-			return err
+	}
+	// What git stores, read now with the current keys: a file that can't be
+	// read stops here, before any key file is deleted (#10, #57).
+	staged := map[string]map[string][]byte{}
+	if !*noRotate {
+		for _, g := range groups {
+			files, err := groupFiles(r, g)
+			if err != nil {
+				return err
+			}
+			if staged[g], err = r.StagedPlain(files); err != nil {
+				return err
+			}
 		}
 	}
+	me, _, _ := identify(rs)
 	for _, g := range groups {
 		if err := r.RemoveKeyFile(g, name); err != nil {
 			return err
 		}
 		if !*noRotate {
-			if err := rotateGroup(r, rs, g, *force); err != nil {
+			if err := rotateGroup(r, rs, g, staged[g]); err != nil {
 				return err
 			}
 		}
@@ -988,7 +1003,14 @@ func cmdRemove(args []string) error {
 		step("removed %s from %s", name, strings.Join(groups, ", "))
 		warn("%s can still read %s secrets in past commits: change the real credentials (DB passwords, API keys)", name, strings.Join(groups, ", "))
 	}
-	if keyless {
+	if !keyless && *noRotate {
+		// The key stays, and so does their copy of it (#58).
+		warn("with --no-rotate, %s's copy of the key still opens everything committed from now on: run `kis rotate` (every group you are in; for a group you are not in, a member runs `kis rotate --group G`)", name)
+	}
+	if !keyless && !*noRotate && name == me {
+		warn("you removed yourself: this clone still holds the new key, so it can read what is committed from now on. Run `kis lock` once you have committed and pushed")
+	}
+	if keyless || *noRotate {
 		fmt.Println("\nCommit and push.")
 		return nil
 	}
@@ -1002,7 +1024,7 @@ const rotatedNext = "Commit and push. Partners run `kis unlock` after they pull,
 
 func cmdRotate(args []string) error {
 	fs := newFlags("rotate")
-	force := fs.Bool("force", false, "rotate even with uncommitted changes to encrypted files")
+	fs.Bool("force", false, "no longer needed: uncommitted changes are left as they are")
 	groupFlag := fs.String("group", "", "the group to rotate (default: every group you are in)")
 	parseFlags(fs, args)
 	r, err := openInitialized()
@@ -1026,7 +1048,18 @@ func cmdRotate(args []string) error {
 		return repo.ErrLocked
 	}
 	for _, g := range groups {
-		if err := rotateGroup(r, rs, g, *force); err != nil {
+		if _, err := r.GroupKey(g); err != nil {
+			return err
+		}
+		files, err := groupFiles(r, g)
+		if err != nil {
+			return err
+		}
+		staged, err := r.StagedPlain(files)
+		if err != nil {
+			return err
+		}
+		if err := rotateGroup(r, rs, g, staged); err != nil {
 			return err
 		}
 	}
@@ -1038,19 +1071,11 @@ func cmdRotate(args []string) error {
 }
 
 // rotateGroup replaces a group's master key, wraps it for the group's
-// current members and re-encrypts the group's tracked files.
-func rotateGroup(r *repo.Repo, rs repo.Recipients, group string, force bool) error {
+// current members and re-encrypts what git stores for the group's files
+// (staged: their plaintext, read with StagedPlain before the key changed).
+// Working copies are not touched, so uncommitted edits stay unstaged (#57).
+func rotateGroup(r *repo.Repo, rs repo.Recipients, group string, staged map[string][]byte) error {
 	if _, err := r.GroupKey(group); err != nil {
-		return err
-	}
-	if err := checkClean(r, group, force); err != nil {
-		return err
-	}
-	files, err := groupFiles(r, group)
-	if err != nil {
-		return err
-	}
-	if _, err := r.Refresh(files, false); err != nil { // working copies must be plaintext
 		return err
 	}
 	master := crypt.NewKey()
@@ -1063,34 +1088,14 @@ func rotateGroup(r *repo.Repo, rs repo.Recipients, group string, force bool) err
 	if err := r.UseNewKey(group, master); err != nil {
 		return err
 	}
-	if err := r.Renormalize(files); err != nil {
+	if err := r.StageEncrypted(group, staged); err != nil {
 		return err
 	}
 	what := "repository"
 	if group != crypt.DefaultGroup {
 		what = group
 	}
-	step("new %s key for %s; re-encrypted %d file(s)", what, strings.Join(members, ", "), len(files))
-	return nil
-}
-
-// checkClean refuses to rotate group while its tracked secrets have
-// uncommitted changes, unless force.
-func checkClean(r *repo.Repo, group string, force bool) error {
-	if force {
-		return nil
-	}
-	files, err := groupFiles(r, group)
-	if err != nil {
-		return err
-	}
-	dirty, err := r.Dirty(files)
-	if err != nil {
-		return err
-	}
-	if len(dirty) > 0 {
-		return fmt.Errorf("uncommitted changes in %s: commit them first or use --force", strings.Join(dirty, ", "))
-	}
+	step("new %s key for %s; re-encrypted %d file(s)", what, strings.Join(members, ", "), len(staged))
 	return nil
 }
 

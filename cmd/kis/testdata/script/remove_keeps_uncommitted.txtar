@@ -1,0 +1,54 @@
+# kis remove refused to run while a secret had uncommitted changes, and
+# --force then staged them. Rotating from what git stores needs neither: an
+# unstaged edit stays unstaged, a staged one stays staged (re-encrypted with
+# the new key), and remove runs without --force.
+
+cd app
+exec git init -q
+exec kis init -y --name owner
+exec git add .
+exec git commit -qm init
+exec git remote add origin $REMOTE
+exec git push -q -u origin main
+as bob
+exec kis keygen
+pubkey BOB
+as owner
+exec kis add bob $BOB
+exec git commit -qm bob
+exec git push -q
+
+# Unstaged edit.
+cp $WORK/edited .env
+exec kis remove bob
+exec git cat-file blob :.env
+cp stdout $WORK/staged
+stdin $WORK/staged
+exec kis smudge
+stdout '^DB=v1$'
+grep 'DB=edited' .env
+exec git commit -qm 'remove bob'
+exec kis status --check
+
+# Staged edit, then remove another partner: it stays staged, with the new key.
+as carol
+exec kis keygen
+pubkey CAROL
+as owner
+exec kis add carol $CAROL
+exec git commit -qm carol
+exec git add .env
+exec kis remove carol
+exec git cat-file blob :.env
+cp stdout $WORK/staged
+stdin $WORK/staged
+exec kis smudge
+stdout '^DB=edited$'
+exec git commit -qm 'remove carol, edit'
+stored HEAD .env
+exec kis status --check
+
+-- app/.env --
+DB=v1
+-- edited --
+DB=edited

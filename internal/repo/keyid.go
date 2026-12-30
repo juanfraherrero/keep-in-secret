@@ -280,6 +280,63 @@ func (r *Repo) Unmerged() ([]string, error) {
 // current key, leaving the working copies alone (an uncommitted edit there is
 // not staged). It needs the key that encrypted each entry: the current one or
 // a retired one. Paths it can't open are returned in cannot.
+// StagedPlain reads what the index stores for each path, as plaintext: a
+// blob is decrypted with the key that made it, a plaintext one (staged while
+// the filter was missing) is taken as is. Call it before a group's key
+// changes: v1/v2 blobs name no key and open with the current one (#57).
+func (r *Repo) StagedPlain(paths []string) (map[string][]byte, error) {
+	out := map[string][]byte{}
+	for _, p := range paths {
+		blob, err := gitx.RunInput(r.Root, nil, "cat-file", "blob", ":"+p)
+		if err != nil {
+			return nil, fmt.Errorf("can't read the staged %s (an unresolved merge conflict?): %w", p, err)
+		}
+		if !crypt.IsEncrypted(blob) {
+			out[p] = blob
+			continue
+		}
+		c, err := r.CipherFor(blob)
+		if err == nil {
+			out[p], err = c.Decrypt(blob)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("can't decrypt the staged %s: it is encrypted with a key this clone doesn't have; run `kis unlock` first", p)
+		}
+	}
+	return out, nil
+}
+
+// StageEncrypted stores each plaintext in the index, encrypted with its
+// group's current key. Working copies are not touched: an edit not staged
+// stays that way (#57).
+func (r *Repo) StageEncrypted(group string, plain map[string][]byte) error {
+	c, err := r.Cipher(group)
+	if err != nil {
+		return err
+	}
+	for p, data := range plain {
+		if err := r.stageBlob(p, c.Encrypt(data)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// stageBlob writes data as path's staged content, keeping the entry's mode.
+func (r *Repo) stageBlob(p string, data []byte) error {
+	entry, err := r.Git("ls-files", "-s", "--", p)
+	if err != nil {
+		return err
+	}
+	mode, _, _ := strings.Cut(entry, " ")
+	sha, err := gitx.RunInput(r.Root, data, "hash-object", "-w", "--stdin", "--no-filters")
+	if err != nil {
+		return err
+	}
+	_, err = r.Git("update-index", "--cacheinfo", mode+","+strings.TrimSpace(string(sha))+","+p)
+	return err
+}
+
 func (r *Repo) ReencryptIndex(paths []string) (done, cannot []string, err error) {
 	for _, p := range paths {
 		blob, err := gitx.RunInput(r.Root, nil, "cat-file", "blob", ":"+p)
@@ -301,16 +358,7 @@ func (r *Repo) ReencryptIndex(paths []string) (done, cannot []string, err error)
 		if err != nil {
 			return done, cannot, err
 		}
-		entry, err := r.Git("ls-files", "-s", "--", p)
-		if err != nil {
-			return done, cannot, err
-		}
-		mode, _, _ := strings.Cut(entry, " ")
-		sha, err := gitx.RunInput(r.Root, cur.Encrypt(plain), "hash-object", "-w", "--stdin", "--no-filters")
-		if err != nil {
-			return done, cannot, err
-		}
-		if _, err := r.Git("update-index", "--cacheinfo", mode+","+strings.TrimSpace(string(sha))+","+p); err != nil {
+		if err := r.stageBlob(p, cur.Encrypt(plain)); err != nil {
 			return done, cannot, err
 		}
 		done = append(done, p)

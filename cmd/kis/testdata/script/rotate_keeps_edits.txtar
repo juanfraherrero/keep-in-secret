@@ -1,0 +1,39 @@
+# kis rotate shares the rotation with kis remove: an uncommitted edit to a
+# secret must stay in the working copy, unstaged, with or without --force.
+
+cd app
+exec git init -q
+exec kis init -y --name owner
+exec git add .
+exec git commit -qm init
+exec git remote add origin $REMOTE
+exec git push -q -u origin main
+as bob
+exec kis keygen
+pubkey BOB
+as owner
+exec kis add bob $BOB
+exec git commit -qm bob
+exec git push -q
+
+cp $WORK/edited .env
+exec kis rotate --force
+exec git cat-file blob :.env
+cp stdout $WORK/staged
+stdin $WORK/staged
+exec kis smudge
+stdout '^DB=v1$'
+grep 'DB=edited' .env
+exec git commit -qm rotate
+exec kis status --check
+
+# Without --force too.
+exec kis rotate
+grep 'DB=edited' .env
+exec git diff --name-only
+stdout '^\.env$'
+
+-- app/.env --
+DB=v1
+-- edited --
+DB=edited

@@ -19,7 +19,7 @@ Started 2026-11-25. Last updated 2026-12-27.
    `github:USER` times out (#35).
 4. ~~`kis unlock`~~: reviewed and fixed (below).
 5. ~~`kis pubkey`~~: reviewed and fixed (below).
-6. `kis remove`
+6. ~~`kis remove`~~: reviewed and fixed (below).
 7. `kis rotate`
 8. `kis lock`
 9. `kis status`
@@ -62,6 +62,16 @@ Started 2026-11-25. Last updated 2026-12-27.
    stdout~~ (#55).
 3. ~~An ECDSA key is printed as usable~~ (#55).
 4. ~~An encrypted PEM key without `.pub` is called corrupted~~ (#55).
+
+## `kis remove` findings
+
+1. ~~`--force` staged uncommitted edits to secrets, which then went out with
+   the "commit and push"~~ (#57). Fixed: the rotation re-encrypts what git
+   stores, so edits stay unstaged and `--force` is no longer needed (kept as
+   a no-op). Same in `kis rotate`.
+2. ~~`--no-rotate` promised a new key~~ (#58).
+3. ~~A locked clone said "you are not in group default"~~ (#58).
+4. ~~Removing yourself didn't say this clone keeps the new key~~ (#58).
 
 ## Loose ends
 

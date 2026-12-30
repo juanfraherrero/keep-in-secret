@@ -1,0 +1,27 @@
+# kis remove --no-rotate keeps the key, so the removed partner's copy still
+# opens everything committed from now on. The output must say so and name
+# kis rotate, instead of "Partners run kis unlock ... to get the new key"
+# (there is no new key).
+
+cd app
+exec git init -q
+exec kis init -y --name owner
+exec git add .
+exec git commit -qm init
+exec git remote add origin $REMOTE
+exec git push -q -u origin main
+as bob
+exec kis keygen
+pubkey BOB
+as owner
+exec kis add bob $BOB
+exec git commit -qm bob
+exec git push -q
+
+exec kis remove bob --no-rotate
+! stdout 'get the new key'
+stdout 'from now on'
+stdout 'kis rotate'
+
+-- app/.env --
+DB=v1
